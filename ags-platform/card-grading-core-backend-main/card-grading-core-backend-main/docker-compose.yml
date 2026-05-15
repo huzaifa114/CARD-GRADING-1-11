@@ -1,0 +1,68 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: card-grading-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: card_grading
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: card-grading-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+
+  grading-python:
+    build:
+      context: ./grading-python
+      dockerfile: Dockerfile
+    container_name: card-grading-python
+    restart: unless-stopped
+    ports:
+      - '8000:8000'
+    depends_on:
+      - api
+
+  api:
+    build: .
+    container_name: card-grading-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/card_grading?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@postgres:5432/card_grading?schema=public
+      JWT_SECRET: use-a-long-random-secret-in-real-deployments
+      JWT_EXPIRES_IN: 7d
+      FRONTEND_URL: http://localhost:3001
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      DEFAULT_ORGANIZATION_ID: 00000000-0000-4000-8000-000000000001
+      USE_GRADING_QUEUE: "true"
+      PUBLIC_API_URL: http://api:3000
+      GRADING_WEBHOOK_SECRET: dev-callback-secret-change-me
+      PYTHON_GRADING_URL: http://grading-python:8000
+      SEED_ADMIN_EMAIL: admin@cardgrading.local
+      SEED_ADMIN_PASSWORD: Admin@12345
+    ports:
+      - '3000:3000'
+
+volumes:
+  postgres_data:

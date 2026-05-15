@@ -1,0 +1,20 @@
+[project]
+name = "ags-ingestion-service"
+version = "0.1.0"
+dependencies = [
+    "watchdog==4.0.0",
+    "requests==2.31.0",
+    "psycopg2-binary==2.9.9",
+    "boto3==1.34.84",
+    "celery==5.3.6",
+    "uvicorn==0.29.0",
+    "fastapi==0.110.1",
+    "email-validator>=2.1.0",
+    "ags-db-core",
+    "ags-observability",
+    "ags-shared-schemas"
+]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"

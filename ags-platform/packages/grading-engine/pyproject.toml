@@ -1,0 +1,9 @@
+[project]
+name = "ags-grading-engine"
+version = "1.0.0"
+dependencies = [
+    "sqlalchemy==2.0.29",
+]
+
+[tool.setuptools]
+packages = ["grading_engine"]

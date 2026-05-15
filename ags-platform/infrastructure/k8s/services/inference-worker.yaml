@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inference-worker
+  labels:
+    app: inference-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inference-worker
+  template:
+    metadata:
+      labels:
+        app: inference-worker
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+      # GPU Strategy: Node affinity and tolerations
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: ags-node-type
+                operator: In
+                values:
+                - gpu
+      tolerations:
+      - key: "nvidia.com/gpu"
+        operator: "Exists"
+        effect: "NoSchedule"
+      containers:
+      - name: inference-worker
+        image: ags-inference-worker:latest
+        resources:
+          requests:
+            cpu: "1000m"
+            memory: "2Gi"
+            nvidia.com/gpu: 1
+          limits:
+            cpu: "2000m"
+            memory: "4Gi"
+            nvidia.com/gpu: 1
+        envFrom:
+        - configMapRef:
+            name: ags-config
+        - secretRef:
+            name: ags-secrets
+        env:
+        - name: AI_INFERENCE_ENABLED
+          value: "true"
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: 8080 # Worker health server port
+          initialDelaySeconds: 30
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10

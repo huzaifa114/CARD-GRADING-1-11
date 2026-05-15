@@ -1,0 +1,30 @@
+import asyncio
+import uuid
+from db_core.session import create_async_engine, create_async_session_factory
+from db_core.models.user import User, Organisation
+from shared_schemas.enums import UserRole
+import hashlib
+
+async def seed():
+    engine = create_async_engine("postgresql+asyncpg://ags:ags_dev_pass@localhost:5432/ags_db")
+    session_factory = create_async_session_factory(engine)
+    
+    async with session_factory() as session:
+        # Create Org
+        org_id = uuid.uuid4()
+        org = Organisation(
+            id=org_id,
+            name="Test AI Org",
+            slug="test-ai-org"
+        )
+        session.add(org)
+        
+        # Create User
+        # Password 'TestPassword123!' -> hash if needed, but here we use a dummy for dev
+        # AGS uses some password hashing, let's just create a user and let the auth service handle it if possible.
+        # Actually, it's easier to use the signup endpoint.
+        pass
+
+if __name__ == "__main__":
+    # Skipping manual DB seed, will provide signup command.
+    pass

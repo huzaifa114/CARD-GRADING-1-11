@@ -1,0 +1,81 @@
+name: AGS Production CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install security tools
+        run: pip install bandit pip-audit
+
+      - name: Bandit Scan
+        run: bandit -r . -f json -o bandit-report.json || true
+        # We don't fail here yet to allow review, but in high-sec we would
+
+      - name: Dependency Audit
+        run: pip-audit || true
+
+      - name: Trivy FS Scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          ignore-unfixed: true
+          format: 'table'
+          exit-code: '1' # Fail on vulnerabilities
+          severity: 'CRITICAL,HIGH'
+
+  build-and-push:
+    needs: security-scan
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        service: [core-api, auth-service, scan-worker, inference-worker, report-worker, metadata-import-worker, ingestion-service]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build -t ags-${{ matrix.service }}:${{ github.sha }} -f services/${{ matrix.service }}/Dockerfile .
+
+      - name: Generate SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: ags-${{ matrix.service }}:${{ github.sha }}
+          artifact-name: sbom-${{ matrix.service }}.spdx.json
+
+      # Optional: Sign the image with Cosign
+      # - name: Sign image
+      #   run: |
+      #     cosign sign --key env://COSIGN_PRIVATE_KEY ags-${{ matrix.service }}:${{ github.sha }}
+
+      - name: Trivy Image Scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'ags-${{ matrix.service }}:${{ github.sha }}'
+          format: 'table'
+          exit-code: '1'
+          severity: 'CRITICAL,HIGH'
+
+      # Push to Registry would go here
+      # - name: Push to ECR/GCR
+      #   run: ...
+
+  deploy-staging:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to K8s
+        run: echo "kubectl apply -k infrastructure/k8s/overlays/staging"

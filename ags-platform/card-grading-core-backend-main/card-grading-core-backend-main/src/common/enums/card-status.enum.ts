@@ -1,0 +1,7 @@
+export enum CardStatus {
+  PENDING = 'PENDING',
+  QUEUED = 'QUEUED',
+  PROCESSING = 'PROCESSING',
+  GRADED = 'GRADED',
+  FAILED = 'FAILED',
+}

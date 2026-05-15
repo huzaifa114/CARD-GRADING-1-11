@@ -1,0 +1,262 @@
+// Prisma schema for the AI-Based Card Grading System
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// =====================================================
+// Enums
+// =====================================================
+
+enum UserRole {
+  ADMIN
+  STAFF
+  DEALER
+  CLIENT
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  CANCELLED
+}
+
+enum CardStatus {
+  PENDING
+  QUEUED
+  PROCESSING
+  GRADED
+  FAILED
+}
+
+enum GradingJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+// =====================================================
+// Models
+// =====================================================
+
+/// Multi-tenant root: every user and operational row belongs to one organization.
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users   User[]
+  orders  Order[]
+  clients Client[]
+  dealers Dealer[]
+
+  @@index([slug])
+}
+
+model User {
+  id             String    @id @default(uuid())
+  name           String
+  /// Unique among non–soft-deleted users (partial index in DB: User_email_active_key).
+  email          String
+  password       String
+  role           UserRole  @default(CLIENT)
+  isActive       Boolean   @default(true)
+  organizationId String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  dealer        Dealer?
+  clientProfile Client?
+  auditLogs     AuditLog[]
+
+  @@index([role])
+  @@index([email])
+  @@index([organizationId])
+  @@index([deletedAt])
+}
+
+model Dealer {
+  id             String    @id @default(uuid())
+  companyName    String
+  contactName    String
+  email          String    @unique
+  phone          String?
+  address        String?
+  organizationId String
+  userId         String?   @unique
+  user           User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  orders         Order[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  @@index([email])
+  @@index([deletedAt])
+  @@index([organizationId])
+}
+
+model Client {
+  id             String    @id @default(uuid())
+  name           String
+  email          String    @unique
+  phone          String?
+  address        String?
+  organizationId String
+  userId         String?   @unique
+  user           User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  orders         Order[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  @@index([email])
+  @@index([userId])
+  @@index([deletedAt])
+  @@index([organizationId])
+}
+
+model Order {
+  id             String      @id @default(uuid())
+  orderNumber    String      @unique
+  organizationId String
+  dealerId       String?
+  clientId       String?
+  status         OrderStatus @default(PENDING)
+  notes          String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  dealer       Dealer?      @relation(fields: [dealerId], references: [id], onDelete: SetNull)
+  client       Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  cards        Card[]
+
+  @@index([status])
+  @@index([dealerId])
+  @@index([clientId])
+  @@index([organizationId])
+  @@index([deletedAt])
+}
+
+model Card {
+  id                String     @id @default(uuid())
+  orderId           String
+  title             String
+  playerName        String?
+  year              Int?
+  brand             String?
+  setName           String?
+  cardNumber        String?
+  /// Legacy public URL (optional when using private object storage).
+  rawImageUrl       String?
+  /// S3 / Azure Blob object key for controlled storage (preferred in production).
+  rawImageKey       String?
+  processedImageUrl String?
+  status            CardStatus @default(PENDING)
+
+  edgeScore      Float?
+  cornerScore    Float?
+  surfaceScore   Float?
+  centeringScore Float?
+  finalGrade     Float?
+  confidence     Float?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  gradingJobs    GradingJob[]
+  gradingResults GradingResult[]
+  reports        Report[]
+
+  @@index([orderId])
+  @@index([status])
+  @@index([deletedAt])
+}
+
+model GradingJob {
+  id            String           @id @default(uuid())
+  cardId        String
+  status        GradingJobStatus @default(QUEUED)
+  pythonJobId   String?
+  errorMessage  String?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  card   Card            @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  result GradingResult?
+
+  @@index([cardId])
+  @@index([status])
+}
+
+/// Immutable snapshot written once when a grading job completes successfully.
+model GradingResult {
+  id             String   @id @default(uuid())
+  gradingJobId   String   @unique
+  cardId         String
+  edgeScore      Float
+  cornerScore    Float
+  surfaceScore   Float
+  centeringScore Float
+  finalGrade     Float
+  confidence     Float?
+  source         String   @default("PYTHON_WEBHOOK_V1")
+  metadata       Json?
+  createdAt      DateTime @default(now())
+
+  gradingJob GradingJob @relation(fields: [gradingJobId], references: [id], onDelete: Cascade)
+  card       Card       @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([cardId])
+  @@index([createdAt])
+}
+
+model Report {
+  id         String   @id @default(uuid())
+  cardId     String
+  pdfUrl     String?
+  csvUrl     String?
+  heatmapUrl String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([cardId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

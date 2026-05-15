@@ -1,0 +1,17 @@
+[project]
+name = "ags-shared-schemas"
+version = "1.0.0"
+description = "Shared Pydantic v2 DTOs and enums for AGS platform"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic==2.7.1",
+    "pydantic-settings==2.3.0",
+    "email-validator>=2.1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["shared_schemas"]

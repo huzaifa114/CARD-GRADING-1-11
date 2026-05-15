@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metadata-import-worker
+  labels:
+    app: metadata-import-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: metadata-import-worker
+  template:
+    metadata:
+      labels:
+        app: metadata-import-worker
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+      - name: metadata-import-worker
+        image: ags-metadata-import-worker:latest
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+          limits:
+            cpu: "500m"
+            memory: "1Gi"
+        envFrom:
+        - configMapRef:
+            name: ags-config
+        - secretRef:
+            name: ags-secrets
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: 8080
+          initialDelaySeconds: 20
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 15

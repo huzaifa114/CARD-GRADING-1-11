@@ -1,0 +1,27 @@
+[project]
+name = "ags-inference-worker"
+version = "1.0.0"
+description = "AGS Inference Worker — AI inference service skeleton (Phase 5 stub, not yet enabled)"
+dependencies = [
+    "celery[redis]==5.3.6",
+    "redis==5.0.4",
+    "sqlalchemy==2.0.29",
+    "psycopg2-binary==2.9.9",
+    "pydantic==2.7.1",
+    "pydantic-settings==2.2.1",
+    "structlog==24.1.0",
+    "ultralytics==8.2.2",
+    "opencv-python-headless==4.9.0.80",
+    "numpy==1.26.4",
+    "pillow==10.3.0",
+    "requests==2.31.0",
+    "dill==0.3.8",
+]
+
+[tool.setuptools]
+# Don't install 'app' as a package to avoid conflicts with /app/app
+packages = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

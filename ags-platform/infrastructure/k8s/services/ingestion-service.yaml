@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingestion-service
+  labels:
+    app: ingestion-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ingestion-service
+  template:
+    metadata:
+      labels:
+        app: ingestion-service
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+      - name: ingestion-service
+        image: ags-ingestion-service:latest
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+          limits:
+            cpu: "500m"
+            memory: "1Gi"
+        envFrom:
+        - configMapRef:
+            name: ags-config
+        - secretRef:
+            name: ags-secrets
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: 8080
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        volumeMounts:
+        - name: incoming-data
+          mountPath: /data/incoming
+        - name: archive-data
+          mountPath: /data/archive
+        - name: failed-data
+          mountPath: /data/failed
+      volumes:
+      - name: incoming-data
+        persistentVolumeClaim:
+          claimName: ags-incoming-pvc
+      - name: archive-data
+        persistentVolumeClaim:
+          claimName: ags-archive-pvc
+      - name: failed-data
+        persistentVolumeClaim:
+          claimName: ags-failed-pvc

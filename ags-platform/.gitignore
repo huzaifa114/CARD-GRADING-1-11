@@ -1,0 +1,46 @@
+# ── Secrets (KABHI GITHUB PE MAT JAYEN!) ──────────────
+infrastructure/secrets/jwt/private.pem
+infrastructure/secrets/jwt/*.pem
+.env
+.env.local
+.env.production
+
+# ── Python cache ───────────────────────────────────────
+*.pyc
+*.pyo
+__pycache__/
+*.egg-info/
+dist/
+build/
+
+# ── Virtual Environment (500MB+) ──────────────────────
+.venv/
+venv/
+env/
+
+# ── Test & Quality tools cache ────────────────────────
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+.coverage
+coverage.xml
+
+# ── AI Model files (100MB+) ───────────────────────────
+*.pt
+*.pth
+*.onnx
+models/
+
+# ── Logs ──────────────────────────────────────────────
+*.log
+logs/
+
+# ── OS files ──────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── IDE files ─────────────────────────────────────────
+.vscode/
+.idea/
+*.swp

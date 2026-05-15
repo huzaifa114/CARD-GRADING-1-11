@@ -1,0 +1,16 @@
+[project]
+name = "ags-metadata-import-worker"
+version = "1.0.0"
+description = "AGS Metadata Import Worker"
+dependencies = [
+    "celery==5.3.6",
+    "redis==5.0.4",
+    "sqlalchemy[asyncio]==2.0.29",
+    "asyncpg==0.29.0",
+    "psycopg2-binary==2.9.9",
+    "pydantic-settings==2.2.1",
+]
+
+[tool.setuptools]
+# Don't install 'app' as a package to avoid conflicts with /app/app
+packages = []
